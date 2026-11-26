@@ -83,6 +83,7 @@ class SubagentTool(Tool):
                 async with Agent(
                     config=subagent_config,
                     agent_name=self.subagent_definition.name,
+                    subagent_system_prompt=self.subagent_definition.system_prompt,
                 ) as subagent:
                     async for agent_event in subagent.run(message=params.goal):
                         if agent_event.type == AgentEventType.TOOL_CALL_START:

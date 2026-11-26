@@ -26,7 +26,10 @@ class Session:
     """
 
     def __init__(
-        self, config: Config, agent_name: AgentName = AgentName.MAIN_AGENT
+        self,
+        config: Config,
+        agent_name: AgentName = AgentName.MAIN_AGENT,
+        subagent_system_prompt: str | None = None,
     ) -> None:
         # Keep the configuration used throughout this session.
         # Other components receive this same configuration so they
@@ -45,6 +48,7 @@ class Session:
             self._load_memory(),
             self.tool_registry.get_tools(),
             agent_name,
+            subagent_system_prompt,
         )
 
         # Generate a unique identifier for this session.

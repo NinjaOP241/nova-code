@@ -76,11 +76,12 @@ class ContextManager:
         user_memory: str | None = None,
         tools: list[Tool] | None = None,
         agent_name: AgentName = AgentName.MAIN_AGENT,
+        subagent_system_prompt: str | None = None,
     ) -> None:
-        self._system_prompt = (
+        self._system_prompt: str = (
             get_main_agent_system_prompt(config, user_memory, tools)
             if agent_name == AgentName.MAIN_AGENT
-            else get_subagent_system_prompt(agent_name, tools)
+            else subagent_system_prompt
         )
         self.config = config
         self._model_name = config.model_name

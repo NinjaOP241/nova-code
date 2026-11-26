@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from agent.types import AgentName
+from prompts.subagent import get_subagent_system_prompt
 
 
 @dataclass
@@ -14,6 +15,9 @@ class SubagentDefinition:
     # Description shown to the MAIN agent.
     # Helps it decide when to delegate work to this specialist.
     description: str
+
+    # The system prompt that will be used to initialize the sub-agent.
+    system_prompt: str
 
     # Optional model override. If unset, the subagent inherits the main agent's model.
     model: str | None = None
@@ -48,6 +52,7 @@ CODEBASE_INVESTIGATOR = SubagentDefinition(
         "conversation, so pass a self-contained goal with scope, exclusions, and "
         "the requested evidence."
     ),
+    system_prompt=get_subagent_system_prompt(AgentName.CODEBASE_INVESTIGATOR),
     model="particle-ai/particle-1:free",
     allowed_tools=["read_file", "grep", "glob", "list_dir"],
 )
@@ -61,6 +66,7 @@ CODE_REVIEWER = SubagentDefinition(
         "for a review. DO NOT USE for trivial edits or for explaining code. It cannot run code or see git "
         "diffs, so the goal must list the exact file paths changed, what changed and why, and any focus areas."
     ),
+    system_prompt=get_subagent_system_prompt(AgentName.CODE_REVIEWER),
     allowed_tools=["read_file", "grep", "glob", "list_dir"],
     max_turns=10,
     timeout_seconds=300,

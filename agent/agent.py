@@ -17,9 +17,12 @@ class Agent:
         self,
         config: Config,
         agent_name: AgentName = AgentName.MAIN_AGENT,
+        subagent_system_prompt: str | None = None,
     ) -> None:
         self.config = config
-        self.session: Session | None = Session(config, agent_name)
+        self.session: Session | None = Session(
+            config, agent_name, subagent_system_prompt
+        )
 
     async def run(self, message: str) -> AsyncGenerator[AgentEvent, None]:
         """
