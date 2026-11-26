@@ -1,4 +1,3 @@
-from dataclasses import dataclass
 import json
 from typing import AsyncGenerator
 
@@ -121,9 +120,9 @@ class Agent:
                 # Yield the final response text to the application.
                 yield AgentEvent.text_complete(response_text)
 
-            # Break the agentic loop if the LLM did not request any tool calls.
+            # If the LLM did not request any tools, we can end the agentic loop here and return.
             if not tool_calls:
-                break
+                return
 
             # Execute all tool calls requested by the LLM, one by one.
             for tool_call in tool_calls:
@@ -154,7 +153,7 @@ class Agent:
                     result.to_model_output(),
                 )
 
-        # Reaching this point means the Agent exhausted its allowed turns.
+        # Reaching this point means the Agent exhausted its allowed turns and we did not returned from the loop.
         yield AgentEvent.agent_error(f"Reached maximum number of turns: {max_turns}")
 
     async def __aenter__(self) -> Agent:

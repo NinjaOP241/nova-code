@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from agent.agent import Agent
 from agent.events import AgentEventType
-from agent.types import SubagentDefinition
+from agent.subagents import CODE_REVIEWER, CODEBASE_INVESTIGATOR, SubagentDefinition
 from config.config import Config
 from tools.base import Tool, ToolInvocation, ToolResult
 
@@ -127,3 +127,10 @@ class SubagentTool(Tool):
             return ToolResult.error_result(result)
 
         return ToolResult.success_result(result)
+
+
+def get_default_subagent_definitions() -> list[SubagentDefinition]:
+    return [
+        CODEBASE_INVESTIGATOR,
+        CODE_REVIEWER,
+    ]
