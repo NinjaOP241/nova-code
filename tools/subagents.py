@@ -40,6 +40,11 @@ class SubagentTool(Tool):
         # Convert the Config pydantic model to a dictionary so that we can override some properties for the sub-agent.
         config_dict = self.config.to_dict()
 
+        # Use the model declared on this subagent definition when provided.
+        model_override = self.subagent_definition.model
+        if model_override:
+            config_dict["model"]["name"] = model_override
+
         # Override the max_turns property for the sub-agent based on its definition.
         config_dict["max_turns"] = self.subagent_definition.max_turns
 

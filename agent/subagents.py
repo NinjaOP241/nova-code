@@ -15,6 +15,9 @@ class SubagentDefinition:
     # Helps it decide when to delegate work to this specialist.
     description: str
 
+    # Optional model override. If unset, the subagent inherits the main agent's model.
+    model: str | None = None
+
     # Controls which tools the sub-agent is allowed to access.
     allowed_tools: list[str] | None = None
 
@@ -45,6 +48,7 @@ CODEBASE_INVESTIGATOR = SubagentDefinition(
         "conversation, so pass a self-contained goal with scope, exclusions, and "
         "the requested evidence."
     ),
+    model="particle-ai/particle-1:free",
     allowed_tools=["read_file", "grep", "glob", "list_dir"],
 )
 
