@@ -75,12 +75,12 @@ def _get_project_config(cwd: Path) -> Path | None:
     We look for this structure:
 
         project/
-        ├── .ai-agent/
+        ├── .novacode/
         │   └── config.toml
         ├── src/
         └── ...
 
-    The .ai-agent directory keeps agent-specific project configuration
+    The .novacode directory keeps agent-specific project configuration
     separate from the project's source code.
 
     Return the config file path if it exists; otherwise return None.
@@ -88,7 +88,7 @@ def _get_project_config(cwd: Path) -> Path | None:
 
     # resolve() converts the path into an absolute path
     current = cwd.resolve()
-    agent_dir = current / ".ai-agent"
+    agent_dir = current / ".novacode"
 
     if agent_dir.is_dir():
         config_file = agent_dir / CONFIG_FILE_NAME
