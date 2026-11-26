@@ -287,7 +287,10 @@ class CLI:
             # ---------------------------------------------------------
             # 5. The tool has finished executing.
             # ---------------------------------------------------------
-            elif event.type == AgentEventType.TOOL_CALL_COMPLETE:
+            elif (
+                event.type == AgentEventType.TOOL_CALL_COMPLETE
+                and event.data.get("metadata").get("kind") != "subagent"
+            ):
                 tool_name = event.data.get("tool_name", "unknown")
                 tool_kind = self._get_tool_kind(tool_name)
 

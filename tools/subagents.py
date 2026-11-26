@@ -123,10 +123,20 @@ class SubagentTool(Tool):
             ]
         )
 
-        if error:
-            return ToolResult.error_result(result)
+        metadata = {
+            "kind": "subagent",
+            "subagent_name": self.subagent_definition.name,
+            "termination": terminate_response,
+            "tools_called": tool_calls,
+        }
 
-        return ToolResult.success_result(result)
+        if error:
+            return ToolResult.error_result(result, metadata=metadata)
+
+        return ToolResult.success_result(
+            result,
+            metadata=metadata,
+        )
 
 
 def get_default_subagent_definitions() -> list[SubagentDefinition]:
