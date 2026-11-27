@@ -1,12 +1,12 @@
-from email.mime import base
-from importlib.resources import path
 from pathlib import Path
 from typing import Any
 
 from platformdirs import user_config_dir, user_data_dir
+from pydantic import ValidationError
 import tomli
 from dotenv import load_dotenv
 
+from agent.subagent.subagent_loader import load_subagents
 from config.config import Config
 from utils.errors import ConfigError
 
@@ -211,11 +211,19 @@ def load_config(cwd: Path | None) -> Config:
             config_dict["developer_instructions"] = agent_md_content
 
     # ---------------------------------------------------------
-    # 5. Create and validate the final configuration object
+    # 5. Load subagent definitions
+    # ---------------------------------------------------------
+    config_dict["subagents"] = load_subagents(
+        cwd=cwd,
+        global_agents_dir=get_data_dir() / "agents",
+    )
+
+    # ---------------------------------------------------------
+    # 6. Create and validate the final configuration object
     # ---------------------------------------------------------
     try:
         config = Config(**config_dict)
-    except ConfigError as e:
+    except ValidationError as e:
         raise ConfigError(f"Invalid configuration: {e}") from e
 
     return config

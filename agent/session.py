@@ -41,7 +41,11 @@ class Session:
         self.client = LLMClient(config)
 
         # Create the registry containing the tools the agent can use.
-        self.tool_registry = create_default_registry(config)
+        self.tool_registry = create_default_registry(
+            config,
+            # Only the main agent can invoke sub-agents. Sub-agents cannot call other sub-agents.
+            include_subagents=agent_name == AgentName.MAIN_AGENT,
+        )
 
         self.context_manager = ContextManager(
             config,

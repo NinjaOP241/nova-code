@@ -5,7 +5,11 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from agent.agent import Agent
 from agent.events import AgentEventType
-from agent.subagents import CODE_REVIEWER, CODEBASE_INVESTIGATOR, SubagentDefinition
+from agent.subagent.subagents import (
+    CODE_REVIEWER,
+    CODEBASE_INVESTIGATOR,
+    SubagentDefinition,
+)
 from config.config import Config
 from tools.base import Tool, ToolInvocation, ToolResult
 
@@ -48,10 +52,8 @@ class SubagentTool(Tool):
         # Override the max_turns property for the sub-agent based on its definition.
         config_dict["max_turns"] = self.subagent_definition.max_turns
 
-        # Apply the tool restrictions if this sub-agent has
-        # an explicit list of allowed tools.
-        if self.subagent_definition.allowed_tools:
-            config_dict["allowed_tools"] = self.subagent_definition.allowed_tools
+        # Apply the tool restrictions
+        config_dict["allowed_tools"] = self.subagent_definition.allowed_tools
 
         # Now, create a new Config pydantic model for the sub-agent using the modified dictionary.
         subagent_config = Config(**config_dict)

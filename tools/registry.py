@@ -233,7 +233,10 @@ class ToolRegistry:
         return result
 
 
-def create_default_registry(config: Config) -> ToolRegistry:
+def create_default_registry(
+    config: Config,
+    include_subagents: bool = True,
+) -> ToolRegistry:
     """
     Create and populate a registry with the application's default tools.
 
@@ -260,8 +263,13 @@ def create_default_registry(config: Config) -> ToolRegistry:
     for tool_class in get_all_builtin_tools():
         registry.register_tool(tool_class(config))
 
-    # Create and register a SubagentTool for each default sub-agent definition.
-    for subagent_definition in get_default_subagent_definitions():
-        registry.register_tool(SubagentTool(config, subagent_definition))
+    # Subagents cannot call other subagents
+    # include_subagents is False when creating a subagent's registry
+    if include_subagents:
+        # Create and register sub-agent tools based on their definitions.
+        # User can override the default sub-agent definitions
+        subagent_definitions = [*get_default_subagent_definitions(), *config.subagents]
+        for subagent_definition in subagent_definitions:
+            registry.register_tool(SubagentTool(config, subagent_definition))
 
     return registry

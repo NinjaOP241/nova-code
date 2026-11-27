@@ -1,45 +1,6 @@
-from dataclasses import dataclass
-
+from agent.subagent.subagent_definition import SubagentDefinition
 from agent.types import AgentName
 from prompts.subagent import get_subagent_system_prompt
-
-
-@dataclass
-class SubagentDefinition:
-    # The name of the sub-agent.
-    # Example:
-    #   "codebase_investigator"
-    #   "code_reviewer"
-    name: AgentName
-
-    # Description shown to the MAIN agent.
-    # Helps it decide when to delegate work to this specialist.
-    description: str
-
-    # The system prompt that will be used to initialize the sub-agent.
-    system_prompt: str
-
-    # Optional model override. If unset, the subagent inherits the main agent's model.
-    model: str | None = None
-
-    # Controls which tools the sub-agent is allowed to access.
-    allowed_tools: list[str] | None = None
-
-    # Whether the sub-agent is allowed to modify the workspace.
-    may_modify_workspace: bool = False
-
-    # Maximum number of agentic loop iterations the sub-agent
-    # is allowed to execute for one delegated task.
-    max_turns: int = 20
-
-    # Maximum amount of time the sub-agent is allowed to run,
-    # expressed in seconds.
-    timeout_seconds: float = 600
-
-    def __post_init__(self) -> None:
-        if self.name == AgentName.MAIN_AGENT:
-            raise ValueError("SubagentDefinition cannot have 'main_agent' as its name.")
-
 
 CODEBASE_INVESTIGATOR = SubagentDefinition(
     name="codebase_investigator",

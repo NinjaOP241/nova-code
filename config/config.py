@@ -2,7 +2,9 @@ import os
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field
+
+from agent.subagent.subagent_definition import SubagentDefinition
 
 
 class ModelConfig(BaseModel):
@@ -69,6 +71,8 @@ class Config(BaseModel):
 
     # For debugging purposes, to print logger messages to the console.
     debug: bool = False
+
+    subagents: list[SubagentDefinition] = Field(default_factory=list)
 
     @property
     def api_key(self) -> str | None:
