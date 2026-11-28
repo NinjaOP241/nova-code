@@ -7,6 +7,7 @@ from client.llm_client import LLMClient
 from config.config import Config
 from config.loader import get_data_dir
 from context.manager import ContextManager
+from tools.custom_tool_discovery import CustomToolDiscovery
 from tools.registry import create_default_registry
 
 
@@ -55,6 +56,8 @@ class Session:
             subagent_system_prompt,
         )
 
+        self.custom_tool_discovery = CustomToolDiscovery(config, self.tool_registry)
+
         # Generate a unique identifier for this session.
         self.session_id = str(uuid.uuid4())
 
@@ -69,6 +72,8 @@ class Session:
         # Incremented each time the Agent starts a new iteration and used for
         # reporting session statistics.
         self._turn_count = 0
+
+        self.custom_tool_discovery.discover_all()
 
     def _load_memory(self) -> str | None:
         data_dir = get_data_dir()

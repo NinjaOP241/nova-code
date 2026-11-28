@@ -830,8 +830,13 @@ class TUI:
                 )
             )
 
-        if error and not success:
-            blocks.append(Text(error, style="error"))
+        # ---------------------------------------------------------------
+        # Fallback: other tools or unsuccessful calls
+        # ---------------------------------------------------------------
+        else:
+            # Show the error message when the tool execution failed.
+            if error and not success:
+                blocks.append(Text(error, style="error"))
 
             output_display = truncate_text(
                 output,
