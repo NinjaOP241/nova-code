@@ -43,6 +43,9 @@ class ToolRegistry:
         # execute() methods when the LLM requests a tool.
         self._tools: dict[str, Tool] = {}
 
+        # Stores MCP tools, using their names as dictionary keys.
+        self._mcp_tools: dict[str, Tool] = {}
+
         self.config = config
 
     def register_tool(self, tool: Tool) -> None:
@@ -66,6 +69,14 @@ class ToolRegistry:
         self._tools[tool.name] = tool
 
         logger.debug(f"Registered tool: {tool.name}")
+
+    def register_mcp_tool(self, tool: Tool) -> None:
+        """
+        Add an MCP tool to the registry.
+        """
+
+        self._mcp_tools[tool.name] = tool
+        logger.debug(f"Registered mcp tool: {tool.name}")
 
     def unregister(self, tool_name: str) -> bool:
         """
@@ -100,7 +111,8 @@ class ToolRegistry:
 
         if tool_name in self._tools:
             return self._tools[tool_name]
-
+        elif tool_name in self._mcp_tools:
+            return self._mcp_tools[tool_name]
         return None
 
     def get_tools(self) -> list[Tool]:
@@ -116,16 +128,15 @@ class ToolRegistry:
         to determine which tools should actually be available to the Agent.
         """
 
-        all_tools: list[Tool] = [
-            *self._tools.values(),
-        ]
-
         # None means there is no allowlist restriction.
-        # Therefore, return every registered tool.
+        # Return every registered built-in and MCP tool.
         if self.config.allowed_tools is None:
-            return all_tools
+            return [
+                *self._tools.values(),
+                *self._mcp_tools.values(),
+            ]
 
-        # Filter the tools to only include those that are allowed.
+        # Return only the tools included in the allowlist.
         tools: list[Tool] = []
         for tool_name in self.config.allowed_tools:
             tool = self.get(tool_name)

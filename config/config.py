@@ -2,7 +2,7 @@ import os
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from agent.subagent.subagent_definition import SubagentDefinition
 
@@ -42,6 +42,69 @@ class ShellEnvironmentPolicy(BaseModel):
     set_vars: dict[str, str] = Field(default_factory=dict)
 
 
+class MCPServerConfig(BaseModel):
+    """
+    Configuration for connecting to an MCP server.
+
+    Supports two transports:
+    - stdio: Launches a local MCP server process.
+    - Streamable HTTP: Connects to an already-running MCP server via URL.
+
+    Exactly one transport must be configured for each server.
+    """
+
+    # Whether to connect to this server during initialization.
+    enabled: bool = True
+
+    # Timeout (seconds) for the initial connection and tool discovery.
+    startup_timeout_sec: int = 10
+
+    # stdio transport: executable and arguments used to launch the server.
+    command: str | None = None
+    args: list[str] = Field(default_factory=list)
+
+    # Streamable HTTP transport: URL of the running MCP server endpoint.
+    url: str | None = None
+
+    # Environment variables passed to the local MCP server process.
+    env: dict[str, str] = Field(default_factory=dict)
+
+    # HTTP headers used when connecting to a remote MCP server.
+    headers: dict[str, str] = Field(default_factory=dict)
+
+    # Working directory from which novacode launches the local MCP server process.
+    cwd: Path | None = None
+
+    @model_validator(mode="after")
+    def validate_transport(self) -> MCPServerConfig:
+        """Ensure that exactly one transport (stdio or HTTP) is configured."""
+
+        has_command = self.command is not None
+        has_url = self.url is not None
+
+        if not has_command and not has_url:
+            raise ValueError(
+                "MCPServerConfig must have either a command (stdio) or a url (Streamable HTTP) configured."
+            )
+
+        if has_command and has_url:
+            raise ValueError(
+                "MCPServerConfig cannot have both a command (stdio) and a url (Streamable HTTP) configured."
+            )
+
+        if has_command and self.headers:
+            raise ValueError(
+                "HTTP headers can only be used with Streamable HTTP transport."
+            )
+
+        if has_url and self.env:
+            raise ValueError(
+                "Environment variables can only be used with stdio transport."
+            )
+
+        return self
+
+
 class Config(BaseModel):
     """
     Central configuration for the AI agent.
@@ -62,6 +125,10 @@ class Config(BaseModel):
     # Maximum number of iterations the agentic loop can execute
     # while processing a single user request.
     max_turns: int = 100
+
+    # A list of MCP servers to connect to. Each server can be configured
+    # to use either stdio or Streamable HTTP transport.
+    mcp_servers: dict[str, MCPServerConfig] = Field(default_factory=dict)
 
     # A list of allowed tool names for the agent. If None, all tools are allowed.
     allowed_tools: list[str] | None = None

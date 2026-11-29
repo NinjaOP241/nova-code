@@ -494,7 +494,7 @@ class Tool(ABC):
         # CASE 2: The tool already provides a dictionary schema.
         if isinstance(schema, dict):
 
-            return {
+            result = {
                 "name": self.name,
                 "description": self.description,
             }
@@ -505,6 +505,8 @@ class Tool(ABC):
                 result["parameters"] = schema["parameters"]
             else:
                 result["parameters"] = schema
+
+            return result
 
         # If the schema is neither a Pydantic model nor a dictionary,
         # we cannot convert it into the expected function-tool format.

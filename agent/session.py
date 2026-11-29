@@ -8,6 +8,7 @@ from config.config import Config
 from config.loader import get_data_dir
 from context.manager import ContextManager
 from tools.custom_tool_discovery import CustomToolDiscovery
+from tools.mcp.manager import MCPManager
 from tools.registry import create_default_registry
 
 
@@ -37,26 +38,27 @@ class Session:
         # follow the same model, working directory, and other settings.
         self.config = config
 
+        self.agent_name = agent_name
+        self.subagent_system_prompt = subagent_system_prompt
+
         # Client responsible for communicating with the LLM.
         # We create it once and reuse it throughout the session.
-        self.client = LLMClient(config)
+        self.client = LLMClient(config=self.config)
 
         # Create the registry containing the tools the agent can use.
         self.tool_registry = create_default_registry(
-            config,
+            config=self.config,
             # Only the main agent can invoke sub-agents. Sub-agents cannot call other sub-agents.
             include_subagents=agent_name == AgentName.MAIN_AGENT,
         )
 
-        self.context_manager = ContextManager(
-            config,
-            self._load_memory(),
-            self.tool_registry.get_tools(),
-            agent_name,
-            subagent_system_prompt,
+        self.context_manager: ContextManager | None = None
+
+        self.custom_tool_discovery = CustomToolDiscovery(
+            config=self.config, registry=self.tool_registry
         )
 
-        self.custom_tool_discovery = CustomToolDiscovery(config, self.tool_registry)
+        self.mcp_manager = MCPManager(config=self.config)
 
         # Generate a unique identifier for this session.
         self.session_id = str(uuid.uuid4())
@@ -73,7 +75,18 @@ class Session:
         # reporting session statistics.
         self._turn_count = 0
 
+    async def initialize(self) -> None:
+        await self.mcp_manager.initialize()
+        self.mcp_manager.register_tools(self.tool_registry)
+
         self.custom_tool_discovery.discover_all()
+        self.context_manager = ContextManager(
+            config=self.config,
+            user_memory=self._load_memory(),
+            tools=self.tool_registry.get_tools(),
+            agent_name=self.agent_name,
+            subagent_system_prompt=self.subagent_system_prompt,
+        )
 
     def _load_memory(self) -> str | None:
         data_dir = get_data_dir()

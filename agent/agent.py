@@ -165,6 +165,8 @@ class Agent:
         Called automatically when entering an `async with` block.
         Returns the initialized Agent instance.
         """
+
+        await self.session.initialize()
         return self
 
     async def __aexit__(
