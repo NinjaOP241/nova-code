@@ -2,6 +2,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from agent.types import AgentName
+from client.response import TokenUsage
 from config.config import Config
 from prompts.main_agent import get_main_agent_system_prompt
 from prompts.subagent import get_subagent_system_prompt
@@ -91,6 +92,12 @@ class ContextManager:
         # This contains user messages, assistant messages, and tool results.
         # The system prompt is stored separately in _system_prompt.
         self._messages: list[MessageItem] = []
+
+        # Token usage from the most recent agent LLM request, used to track context length.
+        self._latest_usage = TokenUsage()
+
+        # Cumulative token usage across all LLM requests in the session, including compaction.
+        self._session_total_usage = TokenUsage()
 
     def add_user_message(self, content: str) -> None:
         """
@@ -193,3 +200,79 @@ class ContextManager:
             messages.append(item.to_dict())
 
         return messages
+
+    def needs_compaction(self) -> bool:
+        """
+        Check if the conversation history is getting too long and needs compaction.
+        """
+
+        context_window_limit = self.config.model.context_window
+        current_tokens = self._latest_usage.total_tokens
+
+        return current_tokens > (0.8 * context_window_limit)
+
+    def set_latest_usage(self, usage: TokenUsage) -> None:
+        """
+        Update the token usage from the most recent LLM request.
+        """
+
+        self._latest_usage = usage
+
+    def add_session_usage(self, usage: TokenUsage) -> None:
+        """
+        Add the token usage from the most recent LLM request to the cumulative session total.
+        """
+
+        self._session_total_usage += usage
+
+    def replace_messages_with_summary(self, summary: str) -> None:
+        """Replace the existing conversation history with a compact summary."""
+
+        self._messages = []
+
+        continuation_content = (
+            "# Context Restoration (Previous Session Compacted)\n\n"
+            "The earlier part of this session was compacted to free up context. "
+            "The checkpoint below replaces it and is the authoritative record of what happened. "
+            "Treat it as your own memory of the work, not as a new request from the user.\n\n"
+            "How to use it:\n"
+            "- Everything under COMPLETED ACTIONS is already done. Do not redo it.\n"
+            "- USER REQUIREMENTS & PREFERENCES and DECISIONS MADE still apply.\n"
+            "- Do not retry anything under FAILED APPROACHES unless you have a new reason to think it will work.\n"
+            "- Tool outputs from before the checkpoint are gone. Re-read a file before you edit it; "
+            "do not rely on remembered contents.\n\n"
+            "<checkpoint>\n"
+            f"{summary.strip()}\n"
+            "</checkpoint>"
+        )
+        summary_message = MessageItem(
+            role="user",
+            content=continuation_content,
+            token_count=count_tokens(continuation_content, self._model_name),
+        )
+        self._messages.append(summary_message)
+
+        ack_content = (
+            "Checkpoint loaded. I'll continue from NEXT STEPS without repeating "
+            "completed work, and re-read files before editing them."
+        )
+        ack_message = MessageItem(
+            role="assistant",
+            content=ack_content,
+            token_count=count_tokens(ack_content, self._model_name),
+        )
+        self._messages.append(ack_message)
+
+        continue_content = (
+            "Continue the work from NEXT STEPS now. Do not recap the checkpoint, do not ask "
+            "whether to proceed, and do not repeat completed actions. Start by taking the next "
+            "action (call the appropriate tool). If NEXT STEPS says the work is complete or is "
+            "waiting on the user, reply with a brief status instead."
+        )
+        continue_message = MessageItem(
+            role="user",
+            content=continue_content,
+            token_count=count_tokens(continue_content, self._model_name),
+        )
+
+        self._messages.append(continue_message)

@@ -6,6 +6,7 @@ from agent.types import AgentName
 from client.llm_client import LLMClient
 from config.config import Config
 from config.loader import get_data_dir
+from context.compaction import ContextCompactor
 from context.manager import ContextManager
 from tools.custom_tool_discovery import CustomToolDiscovery
 from tools.mcp.manager import MCPManager
@@ -59,6 +60,8 @@ class Session:
         )
 
         self.mcp_manager = MCPManager(config=self.config)
+
+        self.context_compactor = ContextCompactor(llm_client=self.client)
 
         # Generate a unique identifier for this session.
         self.session_id = str(uuid.uuid4())

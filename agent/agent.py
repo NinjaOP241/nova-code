@@ -4,8 +4,12 @@ from typing import AsyncGenerator
 from agent.events import AgentEvent, AgentEventType
 from agent.session import Session
 from agent.types import AgentName
-from client.response import StreamEventType, ToolCall
+from client.response import StreamEventType, TokenUsage, ToolCall
 from config.config import Config
+
+import logging
+
+logger = logging.getLogger(__name__)
 
 
 class Agent:
@@ -57,17 +61,36 @@ class Agent:
 
         max_turns = self.config.max_turns
 
-        for turn in range(max_turns):
+        for _ in range(max_turns):
             self.session.increment_turn()
 
             # Collect all text chunks belonging to this LLM response.
             response_text = ""
+
+            # Check whether the conversation is approaching the context window limit.
+            if self.session.context_manager.needs_compaction():
+                logger.debug(
+                    "---------------- Context compaction triggered --------------"
+                )
+
+                summary, compaction_usage = (
+                    await self.session.context_compactor.summarize(
+                        self.session.context_manager
+                    )
+                )
+
+                if summary:
+                    self.session.context_manager.replace_messages_with_summary(summary)
+                    self.session.context_manager.set_latest_usage(compaction_usage)
+                    self.session.context_manager.add_session_usage(compaction_usage)
 
             # Get the schemas of all tools currently available to the Agent.
             tool_schemas = self.session.tool_registry.get_schemas()
 
             # Collect all the tool calls requested by the LLM, so that we can execute them later on
             tool_calls: list[ToolCall] = []
+
+            usage: TokenUsage | None = None
 
             # Send the conversation history and available tools to the LLM.
             async for event in self.session.client.chat_completion(
@@ -93,6 +116,14 @@ class Agent:
                     yield AgentEvent.agent_error(
                         event.error or "Unknown error occurred"
                     )
+
+                elif event.type == StreamEventType.MESSAGE_COMPLETE:
+                    usage = event.usage
+
+            # Update the latest and cumulative token usage in the context manager.
+            if usage:
+                self.session.context_manager.set_latest_usage(usage)
+                self.session.context_manager.add_session_usage(usage)
 
             # Save the assistant's response in conversation history.
             #
