@@ -182,4 +182,5 @@ class Agent:
         """
         if self.session and self.session.client:
             await self.session.client.close()
+            await self.session.mcp_manager.shutdown()
             self.session = None
