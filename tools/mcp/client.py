@@ -92,7 +92,10 @@ class MCPClient:
             )
 
         # For remote servers, connect directly to their Streamable HTTP endpoint.
-        return StreamableHttpTransport(url=self.config.url)
+        return StreamableHttpTransport(
+            url=self.config.url,
+            headers=self.config.headers,
+        )
 
     async def connect(self) -> None:
         """
