@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import Any
 
 from agent.types import AgentName
@@ -44,6 +45,9 @@ class MessageItem:
     # without having to recalculate their token counts every time.
     token_count: int | None = None
 
+    # Records when this message's old tool output was pruned.
+    pruned_at: datetime | None = None
+
     def to_dict(self) -> dict[str, Any]:
         """
         Convert MessageItem into the dictionary format expected by the LLM API.
@@ -71,6 +75,15 @@ class MessageItem:
 
 
 class ContextManager:
+
+    # Protect the most recent 40,000 tokens of tool output from pruning.
+    # Older tool outputs beyond this limit become candidates for pruning.
+    TOOL_OUTPUT_PROTECT_TOKENS = 40_000
+
+    # Only perform pruning if at least 20,000 tokens of older tool output
+    # are eligible to be cleared.
+    MIN_TOOL_OUTPUT_PRUNE_TOKENS = 20_000
+
     def __init__(
         self,
         config: Config,
@@ -276,3 +289,57 @@ class ContextManager:
         )
 
         self._messages.append(continue_message)
+
+    def prune_old_tool_outputs(self) -> int:
+        """
+        Clear the content of older tool results while protecting recent tool outputs.
+
+        Returns the number of tool result messages pruned.
+        """
+
+        user_messages = [msg for msg in self._messages if msg.role == "user"]
+
+        if len(user_messages) < 5:
+            return 0
+
+        new_content = (
+            "[This tool output has been pruned to save context space. "
+            "The original content is no longer available.]"
+        )
+        new_content_tokens = count_tokens(new_content, self._model_name)
+
+        curr_tokens = 0
+        tool_output_tokens_to_prune = 0
+        tool_messages_to_prune: list[MessageItem] = []
+
+        for msg in reversed(self._messages):
+            if msg.role == "tool" and msg.tool_call_id:
+
+                if msg.pruned_at is not None:
+                    break
+
+                tokens = (
+                    msg.token_count
+                    if msg.token_count is not None
+                    else count_tokens(msg.content, self._model_name)
+                )
+
+                curr_tokens += tokens
+
+                if curr_tokens > self.TOOL_OUTPUT_PROTECT_TOKENS:
+                    tool_messages_to_prune.append(msg)
+                    tool_output_tokens_to_prune += tokens
+
+        estimated_tokens_reclaimed = tool_output_tokens_to_prune - (
+            new_content_tokens * len(tool_messages_to_prune)
+        )
+
+        if estimated_tokens_reclaimed < self.MIN_TOOL_OUTPUT_PRUNE_TOKENS:
+            return 0
+
+        for msg in tool_messages_to_prune:
+            msg.content = new_content
+            msg.token_count = new_content_tokens
+            msg.pruned_at = datetime.now()
+
+        return len(tool_messages_to_prune)

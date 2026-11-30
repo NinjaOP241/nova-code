@@ -187,6 +187,7 @@ class Agent:
                     result.to_model_output(),
                 )
 
+            self.session.context_manager.prune_old_tool_outputs()
         # Reaching this point means the Agent exhausted its allowed turns and we did not returned from the loop.
         yield AgentEvent.agent_error(f"Reached maximum number of turns: {max_turns}")
 
