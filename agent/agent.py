@@ -1,5 +1,5 @@
 import json
-from typing import AsyncGenerator
+from typing import AsyncGenerator, Callable
 
 from agent.events import AgentEvent, AgentEventType
 from agent.session import Session
@@ -8,6 +8,8 @@ from client.response import StreamEventType, TokenUsage, ToolCall
 from config.config import Config
 
 import logging
+
+from tools.base import ToolConfirmation
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +22,7 @@ class Agent:
     def __init__(
         self,
         config: Config,
+        confirmation_callback: Callable[[ToolConfirmation], bool] | None = None,
         agent_name: AgentName = AgentName.MAIN_AGENT,
         subagent_system_prompt: str | None = None,
     ) -> None:
@@ -27,6 +30,7 @@ class Agent:
         self.session: Session | None = Session(
             config, agent_name, subagent_system_prompt
         )
+        self.session.approval_manager.confirmation_callback = confirmation_callback
 
     async def run(self, message: str) -> AsyncGenerator[AgentEvent, None]:
         """
@@ -172,6 +176,7 @@ class Agent:
                     tool_call.tool_name,
                     tool_call.arguments,
                     self.config.cwd,
+                    self.session.approval_manager,
                 )
 
                 # Yield the result of the tool call

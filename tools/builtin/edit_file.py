@@ -3,7 +3,14 @@ from typing import Self
 
 from pydantic import BaseModel, Field, model_validator
 
-from tools.base import FileDiff, Tool, ToolInvocation, ToolKind, ToolResult
+from tools.base import (
+    FileDiff,
+    Tool,
+    ToolConfirmation,
+    ToolInvocation,
+    ToolKind,
+    ToolResult,
+)
 from utils.paths import resolve_path
 
 
@@ -67,6 +74,54 @@ class EditFileTool(Tool):
     kind = ToolKind.WRITE
 
     schema = EditParams
+
+    def get_confirmation(self, invocation: ToolInvocation) -> ToolConfirmation | None:
+        params = EditParams(**invocation.params)
+        path = resolve_path(invocation.cwd, params.path)
+
+        is_new_file = not path.exists()
+
+        # The execution of this tool will anyways fail if the file does not exist
+        if is_new_file:
+            file_diff = FileDiff(
+                path=path,
+                old_content="",
+                new_content=params.new_string,
+                is_new_file=True,
+            )
+
+            return ToolConfirmation(
+                tool_name=self.name,
+                params=invocation.params,
+                description=f"Create new file: {path}",
+                diff=file_diff,
+                affected_paths=[path],
+            )
+
+        old_content = ""
+        try:
+            old_content = path.read_text(encoding="utf-8")
+        except:
+            pass
+
+        if params.replace_all:
+            new_content = old_content.replace(params.old_string, params.new_string)
+        else:
+            new_content = old_content.replace(params.old_string, params.new_string, 1)
+
+        file_diff = FileDiff(
+            path=path,
+            old_content=old_content,
+            new_content=new_content,
+        )
+
+        return ToolConfirmation(
+            tool_name=self.name,
+            params=invocation.params,
+            description=f"Edit file: {path}",
+            diff=file_diff,
+            affected_paths=[path],
+        )
 
     async def execute(self, invocation: ToolInvocation) -> ToolResult:
         """

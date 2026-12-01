@@ -1,3 +1,4 @@
+from enum import Enum
 import os
 from pathlib import Path
 from typing import Any
@@ -40,6 +41,32 @@ class ShellEnvironmentPolicy(BaseModel):
     exclude_patterns: list[str] = Field(default_factory=list)
 
     set_vars: dict[str, str] = Field(default_factory=dict)
+
+
+class ApprovalPolicy(str, Enum):
+    # Ask for approval before executing mutating operations.
+    # Read-only operations are allowed automatically.
+    ON_REQUEST = "on_request"
+
+    # Ask for approval only when a tool operation fails,
+    # such as before retrying or attempting a recovery action.
+    ON_FAILURE = "on_failure"
+
+    # Automatically approve operations classified as safe
+    # and reject operations classified as unsafe without prompting.
+    AUTO = "auto"
+
+    # Automatically approve file-edit operations.
+    # Ask for approval before other operations that require confirmation.
+    AUTO_EDIT = "auto_edit"
+
+    # Never prompt for approval.
+    # Reject operations that require user approval.
+    NEVER = "never"
+
+    # Automatically approve all operations, including unsafe ones,
+    # without asking for confirmation.
+    YOLO = "yolo"
 
 
 class MCPServerConfig(BaseModel):
@@ -121,6 +148,8 @@ class Config(BaseModel):
     shell_environment_policy: ShellEnvironmentPolicy = Field(
         default_factory=ShellEnvironmentPolicy,
     )
+
+    approval_policy: ApprovalPolicy = ApprovalPolicy.ON_REQUEST
 
     # Maximum number of iterations the agentic loop can execute
     # while processing a single user request.

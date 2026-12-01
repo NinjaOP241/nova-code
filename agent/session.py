@@ -8,6 +8,7 @@ from config.config import Config
 from config.loader import get_data_dir
 from context.compaction import ContextCompactor
 from context.manager import ContextManager
+from security.approval import ApprovalManager
 from tools.custom_tool_discovery import CustomToolDiscovery
 from tools.mcp.manager import MCPManager
 from tools.registry import create_default_registry
@@ -62,6 +63,11 @@ class Session:
         self.mcp_manager = MCPManager(config=self.config)
 
         self.context_compactor = ContextCompactor(llm_client=self.client)
+
+        self.approval_manager = ApprovalManager(
+            approval_policy=self.config.approval_policy,
+            cwd=self.config.cwd,
+        )
 
         # Generate a unique identifier for this session.
         self.session_id = str(uuid.uuid4())

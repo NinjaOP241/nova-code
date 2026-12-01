@@ -24,6 +24,37 @@ def resolve_path(base: str | Path, path: str | Path) -> Path:
     return (Path(base).resolve() / path).resolve()
 
 
+def is_path_within_workspace(
+    path: str | Path,
+    working_directory: str | Path,
+) -> bool:
+    """
+    Check whether a path resolves inside the configured workspace.
+    """
+
+    try:
+        workspace = Path(working_directory).expanduser().resolve()
+        resolved_path = resolve_path(workspace, path)
+
+    except (OSError, RuntimeError, ValueError):
+        return False
+
+    return resolved_path.is_relative_to(workspace)
+
+
+def all_paths_within_workspace(
+    paths: list[Path],
+    working_directory: str | Path,
+) -> bool:
+    """
+    Check whether all provided paths are inside the workspace.
+
+    Returns True for an empty list, following Python's all() semantics.
+    """
+
+    return all(is_path_within_workspace(path, working_directory) for path in paths)
+
+
 def display_path_rel_to_cwd(path: str, cwd: Path | None) -> str:
     try:
         p = Path(path)

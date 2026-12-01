@@ -8,7 +8,7 @@ from typing import Annotated
 from pydantic import BaseModel, Field, StringConstraints
 
 from config.config import DEFAULT_EXCLUDE_PATTERNS
-from tools.base import Tool, ToolInvocation, ToolKind, ToolResult
+from tools.base import Tool, ToolConfirmation, ToolInvocation, ToolKind, ToolResult
 from utils.paths import resolve_path
 from utils.text import truncate_text
 
@@ -81,17 +81,42 @@ class ShellTool(Tool):
 
     schema = ShellParams
 
+    def get_confirmation(self, invocation: ToolInvocation) -> ToolConfirmation | None:
+        params = ShellParams(**invocation.params)
+
+        is_blocked = self._is_blocked_command(params.command)
+
+        description = (
+            f"Execute (BLOCKED): {params.command}"
+            if is_blocked
+            else f"Execute: {params.command}"
+        )
+
+        return ToolConfirmation(
+            tool_name=self.name,
+            params=invocation.params,
+            description=description,
+            command=params.command,
+            is_dangerous=is_blocked,
+        )
+
+    @staticmethod
+    def _is_blocked_command(command: str) -> bool:
+        for blocked_command in BLOCKED_COMMANDS:
+            if blocked_command in command:
+                return True
+        return False
+
     async def execute(self, invocation: ToolInvocation) -> ToolResult:
         params = ShellParams(**invocation.params)
 
         command = params.command.strip()
 
         # Check for blocked commands to prevent dangerous operations
-        for blocked_command in BLOCKED_COMMANDS:
-            if blocked_command in command:
-                return ToolResult.error_result(
-                    f"Command blocked for safety: {params.command}"
-                )
+        if self._is_blocked_command(command):
+            return ToolResult.error_result(
+                f"Command blocked for safety: {params.command}"
+            )
 
         # Determine where the shell command should be run.
         cwd = (

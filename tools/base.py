@@ -2,6 +2,7 @@ import difflib
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
 from pydantic import BaseModel, ValidationError
@@ -262,6 +263,11 @@ class ToolConfirmation:
     # The description of the tool
     description: str
 
+    diff: FileDiff | None = None
+    affected_paths: list[Path] = field(default_factory=list)
+    command: str | None = None
+    is_dangerous: bool = False
+
 
 class Tool(ABC):
     """
@@ -431,7 +437,7 @@ class Tool(ABC):
             ToolKind.MEMORY,
         }
 
-    def get_confirmation(self, invocation: ToolInvocation):
+    def get_confirmation(self, invocation: ToolInvocation) -> ToolConfirmation | None:
         """
         Decide whether the tool should request user confirmation.
 

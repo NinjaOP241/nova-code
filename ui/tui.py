@@ -1,4 +1,5 @@
 from pathlib import Path
+import sys
 from typing import Any
 import re
 
@@ -8,10 +9,12 @@ from rich.rule import Rule
 from rich.text import Text
 from rich.table import Table
 from rich.panel import Panel
+from rich.prompt import Prompt
 from rich import box
 from rich.syntax import Syntax
 
 from config.config import Config
+from tools.base import ToolConfirmation
 from utils.paths import display_path_rel_to_cwd
 from utils.text import truncate_text
 
@@ -876,3 +879,124 @@ class TUI:
         # Display the completed tool panel.
         self.console.print()
         self.console.print(panel)
+
+    def _build_confirmation_panel(
+        self,
+        confirmation: ToolConfirmation,
+    ) -> Panel:
+        """Build the Rich panel displaying the operation awaiting approval."""
+
+        is_dangerous = confirmation.is_dangerous
+
+        # Select the appropriate styles based on the operation's risk.
+        status_style = "error" if is_dangerous else "warning"
+
+        # Display the operation's basic information.
+        details = Table.grid(padding=(0, 2))
+        details.add_column(style="highlight", no_wrap=True)
+        details.add_column()
+
+        details.add_row(
+            "Tool",
+            Text(confirmation.tool_name, style="tool"),
+        )
+
+        details.add_row(
+            "Action",
+            Text(confirmation.description, style="assistant"),
+        )
+
+        if confirmation.affected_paths:
+            affected_paths = ", ".join(
+                str(path) for path in confirmation.affected_paths
+            )
+
+            details.add_row(
+                "Affected paths",
+                Text(affected_paths, style="code"),
+            )
+
+        details.add_row(
+            "Risk",
+            Text(
+                "Potentially dangerous" if is_dangerous else "Not flagged as dangerous",
+                style=status_style if is_dangerous else "muted",
+            ),
+        )
+
+        sections = [details]
+
+        # Display the exact shell command, when applicable.
+        if confirmation.command:
+            sections.append(Rule("Command", style="border"))
+
+            sections.append(Text(f"$ {confirmation.command}", style="code"))
+
+        # Display the proposed file changes, when applicable.
+        if confirmation.diff:
+            diff_text = confirmation.diff.to_diff()
+
+            if diff_text.strip():
+                sections.append(Rule("Proposed changes", style="border"))
+
+                sections.append(
+                    Syntax(
+                        diff_text,
+                        "diff",
+                        theme="monokai",
+                        word_wrap=True,
+                    )
+                )
+
+        # Display an additional warning for potentially dangerous operations.
+        if is_dangerous:
+            sections.append(
+                Text(
+                    "Review this operation carefully before proceeding.",
+                    style="error",
+                )
+            )
+
+        return Panel(
+            Group(*sections),
+            title=Text(" Approval required ", style=status_style),
+            title_align="left",
+            border_style=status_style,
+            box=box.ROUNDED,
+            padding=(1, 2),
+        )
+
+    def handle_confirmation(
+        self,
+        confirmation: ToolConfirmation,
+    ) -> bool:
+        """
+        Display an operation's details and ask the user for approval.
+
+        Returns:
+            True if the user approves the operation, otherwise False.
+        """
+
+        self.console.print()
+        self.console.print(self._build_confirmation_panel(confirmation))
+        self.console.print()
+
+        response = Prompt.ask(
+            "[highlight]Allow this operation?[/highlight]",
+            choices=["y", "n"],
+            default="n",
+            show_default=True,
+            case_sensitive=False,
+            console=self.console,
+        )
+
+        approved = response.lower() == "y"
+
+        if approved:
+            self.console.print(Text("Operation approved.", style="success"))
+        else:
+            self.console.print(Text("Operation rejected.", style="error"))
+
+        self.console.print()
+
+        return approved

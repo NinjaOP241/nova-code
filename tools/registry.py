@@ -2,6 +2,7 @@ import logging
 from pathlib import Path
 from typing import Any
 from config.config import Config
+from security.approval import ApprovalContext, ApprovalDecision, ApprovalManager
 from tools.base import Tool, ToolInvocation, ToolResult
 from tools.builtin import get_all_builtin_tools
 
@@ -165,6 +166,7 @@ class ToolRegistry:
         tool_name: str,
         params: dict[str, Any],
         cwd: Path,
+        approval_manager: ApprovalManager,
     ) -> ToolResult:
         """
         Handle the complete process of invoking a tool.
@@ -228,6 +230,47 @@ class ToolRegistry:
             params=params,
             cwd=cwd,
         )
+
+        tool_confirmation = tool.get_confirmation(invocation)
+        if tool_confirmation:
+            approval_context = ApprovalContext(
+                tool_name=tool_name,
+                parameters=params,
+                is_mutating=tool.is_mutating(params),
+                affected_paths=tool_confirmation.affected_paths,
+                command=tool_confirmation.command,
+                is_dangerous=tool_confirmation.is_dangerous,
+            )
+
+            # Ask the approval manager what should happen with this operation.
+            approval_decision = approval_manager.check_approval(approval_context)
+
+            # The safety policy has rejected this operation.
+            if approval_decision == ApprovalDecision.REJECTED:
+                result = ToolResult.error_result(
+                    f"Operation rejected by safety policy",
+                    metadata={
+                        "tool_name": tool_name,
+                        "approval_context": approval_context.to_dict(),
+                    },
+                )
+
+                return result
+            elif approval_decision == ApprovalDecision.NEEDS_CONFIRMATION:
+                # Ask the user to approve or reject the operation.
+                approved = approval_manager.request_confirmation(tool_confirmation)
+
+                # If the user rejects it, return an error.
+                if not approved:
+                    result = ToolResult.error_result(
+                        f"Operation rejected by user",
+                        metadata={
+                            "tool_name": tool_name,
+                            "approval_context": approval_context.to_dict(),
+                        },
+                    )
+
+                    return result
 
         result = None
         try:

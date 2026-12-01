@@ -70,7 +70,10 @@ class CLI:
         and cleans up its resources when the block finishes.
         """
 
-        async with Agent(self.config) as agent:
+        async with Agent(
+            self.config,
+            confirmation_callback=self.tui.handle_confirmation,
+        ) as agent:
             # Keep a reference to the active Agent so the other
             # CLI methods can access its session and tool registry.
             self.agent = agent
@@ -131,7 +134,10 @@ class CLI:
         )
 
         try:
-            async with Agent(self.config) as agent:
+            async with Agent(
+                self.config,
+                confirmation_callback=self.tui.handle_confirmation,
+            ) as agent:
                 self.agent = agent
 
                 # Keep accepting user input until the user decides to exit.
