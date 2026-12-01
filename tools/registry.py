@@ -190,18 +190,21 @@ class ToolRegistry:
         # STEP 1: Find the requested tool.
         # ---------------------------------------------------------
 
-        # The LLM provides the tool's name, not the actual Python object.
-        # Retrieve the corresponding tool instance from the registry.
-        tool = self.get(tool_name)
-
-        # If no tool with the requested name exists, we cannot execute it.
-        if tool is None:
-            result = ToolResult.error_result(
-                f"Unknown tool: {tool_name}",
-                metadata={"tool_name": tool_name},
+        if (
+            self.config.allowed_tools is not None
+            and tool_name not in self.config.allowed_tools
+        ):
+            return ToolResult.error_result(
+                f"Tool is not allowed: {tool_name}",
+                metadata={"tool_name": tool_name, "reason": "not_allowed"},
             )
 
-            return result
+        tool = self.get(tool_name)
+        if tool is None:
+            return ToolResult.error_result(
+                f"Tool not found: {tool_name}",
+                metadata={"tool_name": tool_name, "reason": "not_found"},
+            )
 
         # ---------------------------------------------------------
         # STEP 2: Validate the arguments supplied by the LLM.
